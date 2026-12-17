@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Орбита-7 — космический кликер</title>
+<style>
+/* ============ СТИЛИ: тёмная космическая тема ============ */
+:root{
+  --bg:#070d1f; --panel:#0d1630; --panel2:#13204a; --line:#20406e;
+  --text:#dfeaff; --dim:#8fa8d8; --acc:#4dd8ff; --gold:#ffd34d;
+  --good:#57e389; --bad:#ff7b7b; --shadow:0 8px 24px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:radial-gradient(1100px 700px at 75% -10%, #16306b 0%, var(--bg) 62%);
+  color:var(--text); font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  min-height:100vh; overflow-x:hidden;
+}
+#stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+.star{position:absolute;border-radius:50%;background:#cfe6ff;opacity:.7;animation:tw 3s infinite ease-in-out}
+@keyframes tw{0%,100%{opacity:.15}50%{opacity:.85}}
+header{
+  position:relative;z-index:2;display:flex;align-items:flex-start;gap:12px;
+  padding:14px 18px;max-width:1280px;margin:0 auto;flex-wrap:wrap;
+}
+.stats{display:flex;gap:22px;flex-wrap:wrap;align-items:center;flex:1}
+.stat{display:flex;flex-direction:column}
+.stat small{color:var(--dim);font-size:12px;letter-spacing:.4px}
+.stat b{font-size:22px;font-variant-numeric:tabular-nums}
+.stat.main b{font-size:34px;color:var(--acc);text-shadow:0 0 18px rgba(77,216,255,.5)}
+.core-stat b{color:var(--gold)}
+#soundBtn{
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  border-radius:10px;padding:8px 12px;cursor:pointer;font-size:16px;
+}
+#soundBtn:hover{border-color:var(--acc)}
+main{
+  position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) 430px;
+  gap:16px;padding:6px 18px 20px;max-width:1280px;margin:0 auto;
+}
+/* ---------- кликзона ---------- */
+.clickzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px}
+#bigBtn{
+  width:min(340px,72vw);height:min(340px,72vw);border-radius:50%;
+  border:4px solid var(--acc);cursor:pointer;color:#fff;
+  background:radial-gradient(circle at 32% 28%, #2f7fd4 0%, #14336e 55%, #0a1c42 100%);
+  box-shadow:0 0 60px rgba(77,216,255,.35), inset 0 0 60px rgba(0,0,0,.55), var(--shadow);
+  font-size:20px;letter-spacing:1px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;
+  transition:transform .07s ease, box-shadow .2s;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+}
+#bigBtn:hover{box-shadow:0 0 80px rgba(77,216,255,.55), inset 0 0 60px rgba(0,0,0,.55)}
+#bigBtn.pressed{transform:scale(.93)}
+#bigBtn .glyph{font-size:56px;filter:drop-shadow(0 0 14px rgba(77,216,255,.8))}
+#clickInfo{margin-top:18px;color:var(--dim);font-size:14px}
+.pop{
+  position:absolute;font-weight:700;color:var(--acc);pointer-events:none;
+  animation:rise .9s ease-out forwards;text-shadow:0 0 8px rgba(77,216,255,.7);z-index:3;
+}
+.pop.crit{color:var(--gold);font-size:26px;text-shadow:0 0 12px rgba(255,211,77,.9);animation-duration:1.1s}
+@keyframes rise{0%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,-90px);opacity:0}}
+.pt{
+  position:absolute;width:7px;height:7px;border-radius:2px;pointer-events:none;z-index:2;
+  animation:fly .8s ease-out forwards;
+}
+@keyframes fly{
+  0%{transform:translate(-50%,-50%) scale(1);opacity:1}
+  100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2);opacity:0}
+}
+/* ---------- магазин ---------- */
+.shop{
+  background:linear-gradient(180deg,var(--panel) 0%,#0a1226 100%);
+  border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;max-height:calc(100vh - 60px);min-height:420px;overflow:hidden;
+}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px;border-bottom:1px solid var(--line)}
+.tab{
+  background:transparent;border:1px solid transparent;color:var(--dim);cursor:pointer;
+  padding:7px 10px;border-radius:9px;font-size:13px;
+}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--panel2);border-color:var(--line);color:var(--acc)}
+.panel{overflow-y:auto;flex:1;padding:10px}
+.item{
+  display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);
+  border-radius:12px;margin-bottom:8px;background:var(--panel2);transition:opacity .25s, filter .25s;
+}
+.item.locked{opacity:.5;filter:saturate(.4)}
+.item.owned{opacity:.55}
+.item .icon{font-size:26px;width:36px;text-align:center;flex-shrink:0}
+.item .mid{flex:1;min-width:0}
+.iname{font-weight:600}
+.iname .cnt{color:var(--dim);font-weight:400;font-size:12px;margin-left:4px}
+.idesc{color:var(--dim);font-size:12.5px;margin-top:2px}
+.iprice{color:var(--acc);font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums}
+.iprice.no{color:var(--bad)}
+.buy{
+  background:linear-gradient(180deg,#1f4d8f,#16376b);color:#fff;border:1px solid var(--acc);
+  border-radius:9px;padding:8px 10px;cursor:pointer;font-size:12.5px;white-space:nowrap;flex-shrink:0;
+}
+.buy:disabled{background:#1a2338;border-color:var(--line);color:var(--dim);cursor:not-allowed}
+.bar{height:10px;border-radius:6px;background:#0a132b;border:1px solid var(--line);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#2f7fd4,var(--acc));width:0%;transition:width .3s}
+.pbtn{
+  width:100%;padding:13px;border-radius:12px;cursor:pointer;font-size:15px;font-weight:600;color:#08121f;
+  background:linear-gradient(180deg,#ffd97a,#f0a929);border:none;box-shadow:0 6px 18px rgba(240,169,41,.3);
+}
+.pbtn:disabled{filter:grayscale(.9);opacity:.55;cursor:not-allowed;box-shadow:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ach{
+  border:1px solid var(--line);border-radius:11px;padding:9px;background:var(--panel2);
+  display:flex;gap:8px;align-items:center;
+}
+.ach.locked{opacity:.4;filter:saturate(.3)}
+.ach .icon{font-size:22px}
+.ach b{font-size:13px}
+.ach p{font-size:11.5px;color:var(--dim)}
+/* ---------- лидеры ---------- */
+.lb-controls{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.lb-controls input{
+  background:#0a132b;border:1px solid var(--line);border-radius:9px;color:var(--text);
+  padding:9px 10px;font-size:14px;width:100%;
+}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  border-radius:9px;padding:8px 12px;cursor:pointer;font-size:13px;
+}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:linear-gradient(180deg,#1f4d8f,#16376b);border-color:var(--acc)}
+.btn.warn:hover{border-color:var(--bad)}
+#roomStatus{font-size:12.5px;color:var(--dim);line-height:1.45}
+table.lb{width:100%;border-collapse:collapse;font-size:13px}
+table.lb th{color:var(--dim);text-align:left;font-size:11px;letter-spacing:.5px;padding:4px 6px;border-bottom:1px solid var(--line)}
+table.lb td{padding:7px 6px;border-bottom:1px solid rgba(32,64,110,.45)}
+table.lb tr.cur td{background:rgba(77,216,255,.12)}
+.medal{width:22px}
+.lb-note{margin-top:10px;font-size:11.5px;color:var(--dim);line-height:1.5}
+/* ---------- модалка и тосты ---------- */
+#modalWrap{position:fixed;inset:0;background:rgba(4,8,20,.75);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modalWrap.hidden{display:none}
+.modal{
+  background:var(--panel);border:1px solid var(--acc);border-radius:16px;max-width:480px;width:100%;
+  padding:20px;box-shadow:var(--shadow);max-height:85vh;overflow:auto;
+}
+.modal h3{margin-bottom:10px;color:var(--acc)}
+.modal .body{font-size:14px;line-height:1.55;color:var(--text);margin-bottom:16px}
+.modal .body code{background:#0a132b;padding:2px 6px;border-radius:6px;font-size:12.5px;word-break:break-all}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#toasts{position:fixed;top:14px;right:14px;z-index:60;display:flex;flex-direction:column;gap:8px;max-width:320px}
+.toast{
+  background:var(--panel);border:1px solid var(--acc);border-left-width:4px;border-radius:10px;
+  padding:10px 14px;font-size:13.5px;box-shadow:var(--shadow);animation:tin .3s ease;
+}
+.toast.gold{border-color:var(--gold)}
+@keyframes tin{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+footer{
+  position:relative;z-index:2;max-width:1280px;margin:0 auto;padding:0 18px 24px;
+  display:flex;gap:14px;align-items:center;color:var(--dim);font-size:12.5px;justify-content:space-between;flex-wrap:wrap;
+}
+footer button{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12.5px}
+footer button:hover{color:var(--bad);border-color:var(--bad)}
+@media(max-width:900px){
+  main{grid-template-columns:1fr;padding:6px 10px 16px}
+  .clickzone{min-height:340px}
+  .shop{max-height:60vh}
+  header{padding:12px}
+  .stat.main b{font-size:28px}
+}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+
+<header>
+  <div class="stats">
+    <div class="stat main"><b id="energyV">0</b><small>⚡ энергия</small></div>
+    <div class="stat"><b id="dpsV">0</b><small>доход в секунду</small></div>
+    <div class="stat"><b id="clickV">1</b><small>сила клика</small></div>
+    <div class="stat core-stat" id="coresBox" style="display:none"><b id="coresV">0</b><small>🌟 ядер</small></div>
+    <div class="stat core-stat" id="prestBox" style="display:none"><b id="prestV">×1</b><small>бонус перерождений</small></div>
+  </div>
+  <button id="soundBtn" title="Звук вкл/выкл">🔊</button>
+</header>
+
+<main>
+  <section class="clickzone" id="clickzone">
+    <button id="bigBtn">
+      <span class="glyph">⚡</span>
+      <span>СФЕРИРОВАТЬ</span>
+      <small style="opacity:.75;font-size:12px">или Space / Enter</small>
+    </button>
+    <div id="clickInfo">кликов: 0</div>
+  </section>
+
+  <aside class="shop">
+    <nav class="tabs">
+      <button class="tab active" data-tab="gens">🏭 Станции</button>
+      <button class="tab" data-tab="upg">🔧 Улучшения</button>
+      <button class="tab" data-tab="prest">🌟 Престиж</button>
+      <button class="tab" data-tab="ach">🏅 Награды</button>
+      <button class="tab" data-tab="lead">🏆 Лидеры</button>
+    </nav>
+    <div class="panel" id="panel"></div>
+  </aside>
+</main>
+
+<footer>
+  <span>Орбита-7 · автосохранение каждые 5 с · работает офлайн</span>
+  <button id="resetBtn">Сбросить прогресс</button>
+</footer>
+
+<div id="toasts"></div>
+<div id="modalWrap" class="hidden">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <div class="body" id="modalBody"></div>
+    <div class="modal-btns" id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= 1. БАЛАНС И КОНФИГУРАЦИЯ =================
+ТАБЛИЦА БАЛАНСА (цены базовые, растут как base*1.15^count):
+  Покупка                Цена        Доход     Доступна примерно
+  Солнечная батарея      15          0.5/с     ~15 сек (10-15 кликов)
+  Дрон-сборщик           100         2/с       ~1 мин
+  Реактор деления        1 100       10/с      ~3 мин
+  Термоядерный синтез    12 000      60/с      ~6 мин
+  Ферма антиматерии      130 000     400/с     ~10 мин
+  Квантовый коллектор    1.4 млн     2 600/с   ~15 мин (престиж рядом)
+  Сингулярность          20 млн      18 тыс/с  после 1-го престижа
+  Сфера Дайсона          330 млн     200 тыс/с эндгейм
+Крит: шанс 5% -> до 25% улучшениями (+2% за ур. перка), множитель ×7 -> ×20.
+Престиж: с 1 млн энергии за забег; +10% ко всему за круг; ядра = sqrt(заработок/1e6).
+Офлайн-доход: 50% пассивного дохода за первые 2 часа отсутствия.
+Достижения: 15 шт., каждое +1% ко всему доходу.
+*/
+
+const GEN=[
+ {name:'Солнечная батарея', icon:'☀️', desc:'Ловит свет Фелин-Prime', base:15, income:0.5},
+ {name:'Дрон-сборщик',      icon:'🛸', desc:'Кружит по орбите станции', base:100, income:2},
+ {name:'Реактор деления',   icon:'⚛️', desc:'Классика жанра', base:1100, income:10},
+ {name:'Термоядерный синтез',icon:'🔥', desc:'Звезда в бутылке', base:12000, income:60},
+ {name:'Ферма антиматерии', icon:'💠', desc:'Осторожно: дорого', base:130000, income:400},
+ {name:'Квантовый коллектор',icon:'🌀', desc:'Крадёт энергию у пустоты', base:1.4e6, income:2600},
+ {name:'Сингулярность',     icon:'⚫', desc:'Маленькая, но злая', base:2e7, income:18000},
+ {name:'Сфера Дайсона',     icon:'🛰️', desc:'Вся звезда — наша', base:3.3e8, income:2e5},
+];
+
+const UPG=[
+ {id:'c1', kind:'click',      val:2,   cost:500,    icon:'🧤', name:'Кибер-перчатка',   desc:'Сила клика ×2'},
+ {id:'c2', kind:'click',      val:2,   cost:5000,   icon:'🦾', name:'Экзоскелет',       desc:'Сила клика ×2'},
+ {id:'c3', kind:'click',      val:3,   cost:75000,  icon:'👟', name:'Нанодвигатели',    desc:'Сила клика ×3'},
+ {id:'c4', kind:'click',      val:5,   cost:2e6,    icon:'🌊', name:'Гравиперчатка',    desc:'Сила клика ×5'},
+ {id:'k1', kind:'critChance', val:5,   cost:800,    icon:'🎯', name:'Прицельный сенсор',desc:'+5% шанс крита'},
+ {id:'k2', kind:'critChance', val:5,   cost:20000,  icon:'🛰️', name:'ИИ-наводчик',      desc:'+5% шанс крита'},
+ {id:'k3', kind:'critChance', val:5,   cost:5e5,    icon:'🔭', name:'Квантовый затвор', desc:'+5% шанс крита'},
+ {id:'k4', kind:'critChance', val:5,   cost:1e7,    icon:'📡', name:'Спектральный искатель', desc:'+5% шанс крита'},
+ {id:'k5', kind:'critMult',   val:12,  cost:1e5,    icon:'💥', name:'Усилитель вспышки',desc:'Множитель крита ×7 → ×12'},
+ {id:'k6', kind:'critMult',   val:20,  cost:5e6,    icon:'☄️', name:'Затмение',         desc:'Множитель крита ×12 → ×20'},
+ {id:'g1', kind:'global',     val:1.5, cost:25000,  icon:'🔄', name:'Резонанс реактора',desc:'Весь доход ×1.5'},
+ {id:'g2', kind:'global',     val:1.5, cost:3e6,    icon:'💠', name:'Ядро станции',     desc:'Весь доход ×1.5'},
+ {id:'sy', kind:'synergy',    val:0.02,cost:1e7,    icon:'🔗', name:'Синергия реактора',desc:'Клик получает +2% от дохода/с'},
+];
+
+const PERK=[
+ {id:'hand', icon:'🧿', name:'Ядерная рукоять',  desc:'+25% сила клика за уровень',  base:2},
+ {id:'shift',icon:'🌙', name:'Дежурная смена',   desc:'+25% пассивный доход за уровень', base:2},
+ {id:'eye',  icon:'👁️', name:'Ловец вспышек',    desc:'+2% шанс крита за уровень',   base:3},
+];
+
+const ACH=[
+ {id:'a1', icon:'✨', name:'Первый контакт',   desc:'Сделать первый клик',            cond:()=>S.clicks>=1},
+ {id:'a2', icon:'👆', name:'Палец-молот',      desc:'500 кликов',                     cond:()=>S.clicks>=500},
+ {id:'a3', icon:'🖐️', name:'Легенда кнопки',   desc:'5000 кликов',                    cond:()=>S.clicks>=5000},
+ {id:'a4', icon:'⚡', name:'Киловатт',         desc:'1K энергии за всё время',        cond:()=>S.allTime>=1e3},
+ {id:'a5', icon:'🔋', name:'Мегаватт',         desc:'1M энергии за всё время',        cond:()=>S.allTime>=1e6},
+ {id:'a6', icon:'🌇', name:'Гигаватт',         desc:'1B энергии за всё время',        cond:()=>S.allTime>=1e9},
+ {id:'a7', icon:'🌌', name:'Тераватт',         desc:'1T энергии за всё время',        cond:()=>S.allTime>=1e12},
+ {id:'a8', icon:'🏭', name:'Первая станция',   desc:'Купить любой генератор',         cond:()=>S.gens.some(c=>c>0)},
+ {id:'a9', icon:'🏗️', name:'Застройщик',       desc:'50 генераторов суммарно',        cond:()=>S.gens.reduce((a,b)=>a+b,0)>=50},
+ {id:'a10',icon:'🏙️', name:'Мегаполис',        desc:'250 генераторов суммарно',       cond:()=>S.gens.reduce((a,b)=>a+b,0)>=250},
+ {id:'a11',icon:'📈', name:'Десяточка',        desc:'Доход 10/с',                     cond:()=>dps()>=10},
+ {id:'a12',icon:'📊', name:'Конвейер',         desc:'Доход 1K/с',                     cond:()=>dps()>=1e3},
+ {id:'a13',icon:'🚀', name:'Индустрия',        desc:'Доход 100K/с',                   cond:()=>dps()>=1e5},
+ {id:'a14',icon:'🌟', name:'Перерождение',     desc:'Первый престиж',                 cond:()=>S.rebirths>=1},
+ {id:'a15',icon:'💥', name:'Вспышка за вспышкой',desc:'100 критических кликов',       cond:()=>S.crits>=100},
+];
+
+const COST_GROWTH=1.15, PRESTIGE_REQ=1e6, OFFLINE_RATE=0.5, OFFLINE_CAP=2*3600*1000;
+const API='https://jsonblob.com/api/jsonBlob';
+const UNITS=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+
+/* ================= 2. СОСТОЯНИЕ ================= */
+function newRunId(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36);}
+let S={
+  energy:0, allTime:0, runEarned:0, clicks:0, crits:0,
+  gens:[0,0,0,0,0,0,0,0], upg:{}, perks:{},
+  rebirths:0, cores:0, ach:{},
+  pilot:'', sound:true, lastSeen:Date.now(),
+  lb:[], room:'', lbNotified:false, runId:newRunId(),
+};
+let remoteRuns=[];    // кэш общей таблицы из комнаты
+let roomOnline=false; // последний статус связи
+let syncing=false;
+let activeTab='gens';
+
+/* ================= 3. РАСЧЁТЫ ================= */
+function achCount(){let n=0;for(const a of ACH)if(S.ach[a.id])n++;return n;}
+function hasUpg(id){return !!S.upg[id];}
+function genRawDps(){let s=0;for(let i=0;i<GEN.length;i++)s+=GEN[i].income*S.gens[i];return s;}
+function globalMult(){
+  let m=1;
+  for(const u of UPG) if(u.kind==='global'&&S.upg[u.id]) m*=u.val;
+  m*=1+0.1*S.rebirths;
+  m*=1+0.01*achCount();
+  return m;
+}
+function dps(){
+  return genRawDps()*globalMult()*(1+0.25*(S.perks.shift||0));
+}
+function clickPower(){
+  let base=1;
+  for(const u of UPG) if(u.kind==='click'&&S.upg[u.id]) base*=u.val;
+  if(hasUpg('sy')) base+=genRawDps()*UPG.find(u=>u.id==='sy').val;
+  return base*globalMult()*(1+0.25*(S.perks.hand||0));
+}
+function critChance(){
+  let c=5;
+  for(const u of UPG) if(u.kind==='critChance'&&S.upg[u.id]) c+=u.val;
+  c+=2*(S.perks.eye||0);
+  return Math.min(35,c);
+}
+function critMult(){
+  let m=7;
+  for(const u of UPG) if(u.kind==='critMult'&&S.upg[u.id]) m=u.val;
+  return m;
+}
+function genCost(i){return GEN[i].base*Math.pow(COST_GROWTH,S.gens[i]);}
+function genUnlocked(i){
+  if(i===0) return true;
+  if(S.gens[i]>0) return true;
+  if(S.gens[i-1]>0) return true;
+  return S.allTime>=GEN[i].base*0.4;
+}
+function genVisible(i){return genUnlocked(i)||(i+1<GEN.length&&S.gens[i+1]>0);}
+function perkPrice(p){const lvl=S.perks[p.id]||0;return lvl>=5?null:p.base+lvl*2+(p.id==='eye'?1:0);}
+function coreGain(runEarned){return Math.floor(Math.sqrt(runEarned/1e6));}
+
+/* ================= 4. ЗВУК (Web Audio API) ================= */
+let actx=null;
+function blip(freq,dur){
+  if(!S.sound) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.type='triangle'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.07,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime+dur+0.02);
+  }catch(e){}
+}
+
+/* ================= 5. ФОРМАТИРОВАНИЕ ЧИСЕЛ ================= */
+function fmt(n){
+  if(!isFinite(n)) return '∞';
+  if(n<0) return '-'+fmt(-n);
+  if(n<1000) return n<10?(Math.round(n*10)/10).toString().replace('.',','):Math.floor(n).toLocaleString('ru-RU');
+  const tier=Math.floor(Math.log10(n)/3);
+  if(tier<UNITS.length){
+    const v=n/Math.pow(10,tier*3);
+    const s=v>=100?Math.round(v):v>=10?(Math.round(v*10)/10):(Math.round(v*100)/100);
+    return s.toLocaleString('ru-RU').replace(',', '.')+' '+UNITS[tier];
+  }
+  return n.toExponential(2).replace('.',',');
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtDate(ts){const d=new Date(ts);return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});}
+function fmtDur(ms){
+  const s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor((s%3600)/60);
+  if(h>0) return h+' ч '+m+' мин'; if(m>0) return m+' мин'; return s+' сек';
+}
+
+/* ================= 6. ТОСТЫ И МОДАЛКА ================= */
+function toast(msg,gold){
+  const box=document.getElementById('toasts');
+  const t=document.createElement('div');
+  t.className='toast'+(gold?' gold':''); t.innerHTML=msg;
+  box.appendChild(t);
+  setTimeout(()=>{t.style.transition='opacity .4s';t.style.opacity='0';setTimeout(()=>t.remove(),420);},3800);
+  while(box.children.length>4) box.firstChild.remove();
+}
+function showModal(title,bodyHTML,buttons){
+  document.getElementById('modalTitle').textContent=title;
+  document.getElementById('modalBody').innerHTML=bodyHTML;
+  const wrap=document.getElementById('modalWrap'), bt=document.getElementById('modalBtns');
+  bt.innerHTML='';
+  (buttons||[{label:'Понятно'}]).forEach(b=>{
+    const el=document.createElement('button');
+    el.className='btn'+(b.primary?' primary':'')+(b.warn?' warn':'');
+    el.textContent=b.label;
+    el.onclick=()=>{wrap.classList.add('hidden'); if(b.cb)b.cb();};
+    bt.appendChild(el);
+  });
+  wrap.classList.remove('hidden');
+}
+
+/* ================= 7. ДЕЙСТВИЯ ================= */
+function fxPopup(x,y,text,crit){
+  const zone=document.getElementById('clickzone'), r=zone.getBoundingClientRect();
+  const p=document.createElement('span');
+  p.className='pop'+(crit?' crit':''); p.textContent=text;
+  p.style.left=(x-r.left)+'px'; p.style.top=(y-r.top-30)+'px';
+  zone.appendChild(p); setTimeout(()=>p.remove(),crit?1150:950);
+}
+function fxParticles(x,y,crit){
+  const zone=document.getElementById('clickzone'), r=zone.getBoundingClientRect();
+  const n=crit?14:6;
+  for(let i=0;i<n;i++){
+    if(zone.querySelectorAll('.pt').length>60) break;
+    const q=document.createElement('i');
+    q.className='pt';
+    q.style.left=(x-r.left)+'px'; q.style.top=(y-r.top)+'px';
+    q.style.background=crit&&i%2?'#ffd34d':(i%3===0?'#4dd8ff':(i%3===1?'#7b6bff':'#57e389'));
+    const a=Math.random()*Math.PI*2, d=40+Math.random()*(crit?90:50);
+    q.style.setProperty('--dx',Math.cos(a)*d+'px');
+    q.style.setProperty('--dy',Math.sin(a)*d-30+'px');
+    zone.appendChild(q); setTimeout(()=>q.remove(),850);
+  }
+}
+function doClick(cx,cy){
+  const crit=Math.random()*100<critChance();
+  const mult=crit?critMult():1;
+  const gain=clickPower()*mult;
+  S.energy+=gain; S.allTime+=gain; S.runEarned+=gain;
+  S.clicks++; if(crit) S.crits++;
+  fxPopup(cx,cy,'+'+fmt(gain)+(crit?' ×'+mult+' КРИТ!':''),crit);
+  fxParticles(cx,cy,crit);
+  blip(crit?660:330,crit?0.16:0.09);
+  const btn=document.getElementById('bigBtn');
+  btn.classList.add('pressed'); setTimeout(()=>btn.classList.remove('pressed'),85);
+  updateClickInfo(); checkAch();
+}
+function buyGen(i){
+  const c=genCost(i);
+  if(S.energy<c) {toast('Не хватает '+fmt(c-S.energy)+' ⚡ на «'+GEN[i].name+'»');return;}
+  S.energy-=c; S.gens[i]++;
+  blip(440,0.12); checkAch(); renderPanel(); renderStats();
+}
+function buyUpg(id){
+  const u=UPG.find(x=>x.id===id);
+  if(!u||S.upg[id]) return;
+  if(S.energy<u.cost){toast('Не хватает '+fmt(u.cost-S.energy)+' ⚡ на «'+u.name+'»');return;}
+  S.energy-=u.cost; S.upg[id]=1;
+  blip(550,0.14); toast('🔧 '+u.name+': '+u.desc);
+  checkAch(); renderPanel(); renderStats();
+}
+function buyPerk(id){
+  const p=PERK.find(x=>x.id===id), lvl=S.perks[id]||0, cost=perkPrice(p);
+  if(lvl>=5||cost===null) return;
+  if(S.cores<cost){toast('Не хватает '+cost+' 🌟 ядер на «'+p.name+'»');return;}
+  S.cores-=cost; S.perks[id]=lvl+1;
+  blip(700,0.15); toast('🌟 '+p.name+' — уровень '+(lvl+1));
+  renderPanel(); renderStats();
+}
+function prestigeAvailable(){return S.runEarned>=PRESTIGE_REQ;}
+function finalizeRun(){
+  const entry={id:S.runId,name:(S.pilot||'Безымянный пилот'),earned:Math.floor(S.runEarned),dps:Math.floor(dps()),rebirths:S.rebirths,ts:Date.now()};
+  S.lb.push(entry);
+  S.lb.sort((a,b)=>b.earned-a.earned);
+  S.lb=S.lb.slice(0,10);
+  return entry;
+}
+function doPrestige(){
+  if(!prestigeAvailable()) return;
+  const gain=coreGain(S.runEarned);
+  const entry=finalizeRun();
+  S.energy=0; S.runEarned=0; S.gens=[0,0,0,0,0,0,0,0]; S.upg={};
+  S.rebirths++; S.cores+=gain; S.lbNotified=false;
+  S.runId=newRunId();
+  blip(880,0.3);
+  toast('🌟 Перерождение №'+S.rebirths+'! Забег записан в таблицу лидеров, +'+gain+' 🌙 ядер',true);
+  checkAch(); save(); renderAll(); syncRoom();
+}
+
+/* ================= 8. ДОСТИЖЕНИЯ ================= */
+function checkAch(){
+  let changed=false;
+  for(const a of ACH){
+    if(!S.ach[a.id]&&a.cond()){S.ach[a.id]=true;changed=true;toast('🏅 Достижение: '+a.name+' (+1% к доходу)',true);}
+  }
+  if(changed) {renderPanel();renderStats();}
+}
+
+/* ================= 9. РЕНДЕР ================= */
+function renderStats(){
+  document.getElementById('energyV').textContent=fmt(S.energy);
+  document.getElementById('dpsV').textContent=fmt(dps());
+  document.getElementById('clickV').textContent=fmt(clickPower());
+  document.getElementById('clickInfo').textContent='кликов: '+S.clicks.toLocaleString('ru-RU')+' · критов: '+S.crits.toLocaleString('ru-RU')+' · шанс крита '+critChance()+'%';
+  document.getElementById('coresBox').style.display=S.rebirths>0?'flex':'none';
+  document.getElementById('prestBox').style.display=S.rebirths>0?'flex':'none';
+  if(S.rebirths>0){
+    document.getElementById('coresV').textContent=S.cores;
+    document.getElementById('prestV').textContent='×'+(1+0.1*S.rebirths).toFixed(1).replace('.',',');
+  }
+  document.getElementById('soundBtn').textContent=S.sound?'🔊':'🔇';
+}
+function priceText(cost){return fmt(cost)+' ⚡';}
+function renderPanel(){
+  const panel=document.getElementById('panel');
+  if(activeTab==='lead'){renderLeadTab();return;}
+  if(activeTab==='gens'){
+    let h='';
+    GEN.forEach((g,i)=>{
+      if(!genVisible(i)) return;
+      const c=genCost(i), ok=S.energy>=c;
+      h+='<div class="item'+(ok?'':' locked')+'">'
+        +'<div class="icon">'+g.icon+'</div>'
+        +'<div class="mid"><div class="iname">'+g.name+(S.gens[i]>0?' <span class="cnt">×'+S.gens[i]+'</span>':'')+'</div>'
+        +'<div class="idesc">'+g.desc+' · +'+fmt(g.income)+'/с за штуку</div>'
+        +'<div class="iprice'+(ok?'':' no')+'">'+priceText(c)+(S.gens[i]>0?' · всего '+fmt(g.income*S.gens[i]*globalMult()*(1+0.25*(S.perks.shift||0)))+'/с':'')+'</div></div>'
+        +'<button class="buy" data-gen="'+i+'" '+(ok?'':'disabled')+'>'+(ok?'Купить':'нужно ещё '+fmt(c-S.energy)+' ⚡')+'</button></div>';
+    });
+    panel.innerHTML=h;
+    panel.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>buyGen(+b.dataset.gen));
+  }
+  else if(activeTab==='upg'){
+    let h='<div class="lb-note" style="margin:0 0 8px">Улучшения одноразовые. Крит: шанс сейчас '+critChance()+'%, множитель ×'+critMult()+'.</div>';
+    UPG.forEach(u=>{
+      const owned=!!S.upg[u.id], ok=S.energy>=u.cost;
+      h+='<div class="item'+(owned?' owned':(ok?'':' locked'))+'">'
+        +'<div class="icon">'+u.icon+'</div>'
+        +'<div class="mid"><div class="iname">'+u.name+'</div><div class="idesc">'+u.desc+'</div>'
+        +'<div class="iprice'+(ok?'':' no')+'">'+(owned?'✔ Куплено':priceText(u.cost))+'</div></div>'
+        +(owned?'':'<button class="buy" data-upg="'+u.id+'" '+(ok?'':'disabled')+'>'+(ok?'Купить':'нужно ещё '+fmt(u.cost-S.energy)+' ⚡')+'</button>')
+        +'</div>';
+    });
+    panel.innerHTML=h;
+    panel.querySelectorAll('[data-upg]').forEach(b=>b.onclick=()=>buyUpg(b.dataset.upg));
+  }
+  else if(activeTab==='prest'){
+    const avail=prestigeAvailable(), gain=coreGain(S.runEarned);
+    let h='<div style="color:var(--dim);font-size:13px;line-height:1.5;margin-bottom:10px">'
+      +'Перерождение обнуляет энергию, станции и улучшения, но даёт <b style="color:var(--gold)">+10% ко всему доходу навсегда</b> за каждый круг '
+      +'и <b style="color:var(--gold)">ядра 🌟</b> — валюту вечных перков. Забег записывается в таблицу лидеров.</div>'
+      +'<div class="idesc">Заработок за забег: <b style="color:var(--text)">'+fmt(S.runEarned)+' ⚡</b> из '+fmt(PRESTIGE_REQ)+'</div>'
+      +'<div class="bar"><i style="width:'+Math.min(100,S.runEarned/PRESTIGE_REQ*100)+'%"></i></div>'
+      +'<div class="idesc" style="margin-bottom:10px">Получите: <b style="color:var(--gold)">'+gain+' 🌟 ядер</b></div>'
+      +'<button class="pbtn" id="prestigeBtn" '+(avail?'':'disabled')+'>'+(avail?'СФЕРИРОВАТЬ ЗАНОВО (+'+gain+' 🌟)':'Нужно '+fmt(PRESTIGE_REQ)+' ⚡ за забег')+'</button>'
+      +'<h4 style="margin:14px 0 8px">Вечные перки (ядра 🌟: '+S.cores+')</h4>';
+    PERK.forEach(p=>{
+      const lvl=S.perks[p.id]||0, cost=perkPrice(p);
+      h+='<div class="item'+(cost===null?' owned':'')+'">'
+        +'<div class="icon">'+p.icon+'</div>'
+        +'<div class="mid"><div class="iname">'+p.name+' <span class="cnt">'+lvl+'/5</span></div>'
+        +'<div class="idesc">'+p.desc+'</div>'
+        +'<div class="iprice">'+(cost===null?'✔ Максимум':cost+' 🌟')+'</div></div>'
+        +(cost===null?'':'<button class="buy" data-perk="'+p.id+'" '+(S.cores>=cost?'':'disabled')+'>'+(S.cores>=cost?'Улучшить':'нужно ещё '+(cost-S.cores)+' 🌟')+'</button>')
+        +'</div>';
+    });
+    panel.innerHTML=h;
+    const pb=document.getElementById('prestigeBtn');
+    if(pb) pb.onclick=doPrestige;
+    panel.querySelectorAll('[data-perk]').forEach(b=>b.onclick=()=>buyPerk(b.dataset.perk));
+  }
+  else if(activeTab==='ach'){
+    let h='<div class="lb-note" style="margin:0 0 8px">Каждое достижение даёт +1% ко всему доходу. Открыто: '+achCount()+' из '+ACH.length+'</div><div class="grid2">';
+    ACH.forEach(a=>{
+      const got=!!S.ach[a.id];
+      h+='<div class="ach'+(got?'':' locked')+'"><div class="icon">'+(got?a.icon:'🔒')+'</div>'
+        +'<div><b>'+a.name+'</b><p>'+a.desc+'</p></div></div>';
+    });
+    h+='</div>';
+    panel.innerHTML=h;
+  }
+}
+function setTab(t){activeTab=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));renderPanel();}
+
+/* ================= 10. ТАБЛИЦА ЛИДЕРОВ ================= */
+function mergedRuns(){
+  return mergeRuns(remoteRuns,S.lb).slice(0,10);
+}
+function mergeRuns(a,b){
+  const map={};
+  for(const r of [].concat(a||[],b||[])){
+    if(!r||!r.id) continue;
+    const e={id:String(r.id).slice(0,64),name:String(r.name||'???').slice(0,20),
+      earned:Math.max(0,Math.min(Number(r.earned)||0,1e300)),
+      dps:Math.max(0,Number(r.dps)||0),rebirths:Math.max(0,Number(r.rebirths)||0),
+      ts:Math.min(Number(r.ts)||Date.now(),Date.now()+86400000)};
+    const cur=map[e.id];
+    if(!cur||e.earned>cur.earned) map[e.id]=e;
+  }
+  return Object.values(map).sort((x,y)=>y.earned-x.earned);
+}
+function renderLeadTab(){
+  const panel=document.getElementById('panel');
+  const rows=mergedRuns();
+  const curInTop=rows.some(r=>r.id===S.runId);
+  let table='<table class="lb"><tr><th></th><th>Пилот</th><th>За забег</th><th>Доход/с</th><th>Круги</th><th>Дата</th></tr>';
+  if(rows.length===0) table+='<tr><td colspan="6" style="color:var(--dim);padding:14px 6px">Пока пусто. Престиж запишет ваш забег сюда 🚀</td></tr>';
+  rows.forEach((r,i)=>{
+    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
+    table+='<tr'+(r.id===S.runId?' class="cur"':'')+'><td class="medal">'+medal+'</td>'
+      +'<td>'+esc(r.name)+'</td><td>'+fmt(r.earned)+'</td><td>'+fmt(r.dps)+'</td><td>'+r.rebirths+'</td><td>'+fmtDate(r.ts)+'</td></tr>';
+  });
+  if(!curInTop&&S.runEarned>0){
+    table+='<tr class="cur"><td class="medal">…</td><td>Вы (текущий забег)</td><td>'+fmt(S.runEarned)+'</td><td>'+fmt(dps())+'</td><td>'+S.rebirths+'</td><td>сейчас</td></tr>';
+  }
+  table+='</table>';
+  panel.innerHTML=
+    '<div class="lb-controls">'
+    +'<label style="font-size:12.5px;color:var(--dim)">Имя пилота (сохраняется):</label>'
+    +'<input id="pilotInput" maxlength="20" placeholder="Ваше имя" value="'+esc(S.pilot)+'">'
+    +'<div style="font-size:12.5px;color:var(--dim);margin-top:4px">Общая таблица с друзьями:</div>'
+    +'<div class="btnrow">'
+    +'<button class="btn primary" id="roomCreateBtn">🌐 Создать общую таблицу</button>'
+    +'<button class="btn" id="roomJoinBtn">🔗 Подключиться по коду</button>'
+    +(S.room?'<button class="btn warn" id="roomLeaveBtn">Отключиться</button>':'')
+    +'</div>'
+    +'<div id="roomStatus">'+roomStatusText()+'</div>'
+    +'</div>'
+    +table
+    +'<div class="lb-note">Забеги попадают в таблицу при перерождении. Текущий забег виден сразу, если входит в топ-10.<br>'
+    +'Общая таблица требует интернета и хранится на бесплатном сервисе jsonblob.com; без сети игра работает, показывая локальные рекорды этого устройства.</div>';
+  const pi=document.getElementById('pilotInput');
+  pi.addEventListener('input',()=>{S.pilot=pi.value.slice(0,20);localStorage.setItem('orbita7_pilot',S.pilot);});
+  document.getElementById('roomCreateBtn').onclick=createRoom;
+  document.getElementById('roomJoinBtn').onclick=joinRoomDialog;
+  const lv=document.getElementById('roomLeaveBtn');
+  if(lv) lv.onclick=()=>{
+    showModal('Отключиться от общей таблицы?','Локальные рекорды останутся на этом устройстве. Снова подключиться можно будет по тому же коду комнаты.',
+      [{label:'Отмена'},{label:'Отключиться',warn:true,cb:()=>{S.room='';roomOnline=false;remoteRuns=[];localStorage.removeItem('orbita7_room');renderPanel();toast('Общая таблица отключена');}}]);
+  };
+}
+function roomStatusText(){
+  if(!S.room) return '⚪ Общая таблица не подключена — вы видите только свои рекорды.';
+  return roomOnline?'🟢 Общая таблица активна: рекорды друзей подгружаются каждые ~20 с.'
+                   :'🟡 Не удалось связаться с общей таблицей (нет интернета?). Показаны локальные рекорды.';
+}
+/* --- онлайн-синхронизация через jsonblob --- */
+async function getRemote(){
+  const r=await fetch(API+'/'+S.room,{cache:'no-store'});
+  if(!r.ok) throw new Error('http '+r.status);
+  const j=await r.json();
+  return (j&&Array.isArray(j.runs))?j.runs:[];
+}
+async function putRemote(runs){
+  const r=await fetch(API+'/'+S.room,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({runs:runs.slice(0,50)})});
+  if(!r.ok) throw new Error('http '+r.status);
+}
+async function syncRoom(){
+  if(!S.room||syncing) return;
+  syncing=true;
+  try{
+    const remRuns=await getRemote();
+    const merged=mergeRuns(remRuns,S.lb);
+    const needPush=merged.length>remRuns.length||S.lb.some(m=>!remRuns.some(r=>r.id===m.id&&r.earned>=m.earned));
+    if(needPush) await putRemote(merged);
+    remoteRuns=merged; roomOnline=true;
+  }catch(e){ roomOnline=false; }
+  syncing=false;
+  const st=document.getElementById('roomStatus');
+  if(st) st.textContent=roomStatusText();
+  if(activeTab==='lead') updateLeadTableOnly();
+}
+function updateLeadTableOnly(){
+  /* обновляем только таблицу и статус, не перерисовывая инпуты */
+  const panel=document.getElementById('panel');
+  const st=document.getElementById('roomStatus'); if(st) st.textContent=roomStatusText();
+  const rows=mergedRuns();
+  let old=panel.querySelector('table.lb'); if(!old) {renderPanel();return;}
+  const curInTop=rows.some(r=>r.id===S.runId);
+  let table='<table class="lb"><tr><th></th><th>Пилот</th><th>За забег</th><th>Доход/с</th><th>Круги</th><th>Дата</th></tr>';
+  if(rows.length===0) table+='<tr><td colspan="6" style="color:var(--dim);padding:14px 6px">Пока пусто. Престиж запишет ваш забег сюда 🚀</td></tr>';
+  rows.forEach((r,i)=>{
+    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
+    table+='<tr'+(r.id===S.runId?' class="cur"':'')+'><td class="medal">'+medal+'</td><td>'+esc(r.name)+'</td><td>'+fmt(r.earned)+'</td><td>'+fmt(r.dps)+'</td><td>'+r.rebirths+'</td><td>'+fmtDate(r.ts)+'</td></tr>';
+  });
+  if(!curInTop&&S.runEarned>0) table+='<tr class="cur"><td class="medal">…</td><td>Вы (текущий забег)</td><td>'+fmt(S.runEarned)+'</td><td>'+fmt(dps())+'</td><td>'+S.rebirths+'</td><td>сейчас</td></tr>';
+  table+='</table>';
+  old.outerHTML=table;
+}
+function extractBlobId(url){const m=String(url).match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{20,})/i);return m?m[1]:null;}
+async function createRoom(){
+  toast('Создаём общую таблицу…');
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({runs:[]})});
+    if(!r.ok) throw new Error('http '+r.status);
+    const loc=r.headers.get('Location')||'';
+    const id=extractBlobId(loc);
+    if(id){ connectRoom(id,true); return; }
+    throw new Error('no-id');
+  }catch(e){
+    showModal('Как создать общую таблицу вручную',
+      'Автоматически создать не получилось (сервис недоступен или не вернул код). Сделайте это руками — это 1 минута:<br><br>'
+      +'1. Откройте сайт <b>jsonblob.com</b>.<br>'
+      +'2. Вставьте в поле текст: <code>{"runs":[]}</code> и нажмите <b>Create JSON</b>.<br>'
+      +'3. В адресной строке появится длинный код (примерно 32 символа) — это <b>код комнаты</b>.<br>'
+      +'4. Вернитесь сюда, нажмите «Подключиться по коду» и вставьте его. Код один для всей компании — отправьте друзьям ссылку с ним или сам код.<br><br>'
+      +'Играйте вы после этого хоть офлайн — синхронизация произойдёт, когда интернет появится.');
+  }
+}
+function connectRoom(id,announce){
+  id=String(id||'').trim();
+  if(!id){toast('Код комнаты пустой');return;}
+  S.room=id; roomOnline=false;
+  localStorage.setItem('orbita7_room',id);
+  renderPanel(); syncRoom();
+  if(announce) toast('🌐 Общая таблица создана! Отправьте друзьям ссылку: адрес игры + <b>?room='+esc(id)+'</b> — или сам код комнаты.',true);
+}
+function joinRoomDialog(){
+  showModal('Подключиться к общей таблице','Введите код комнаты (длинный код от jsonblob.com) — или откройте ссылку от друга вида <code>...?room=КОД</code>.',
+    [{label:'Отмена'},
+     {label:'Подключиться',primary:true,cb:()=>{
+        const inp=document.getElementById('roomJoinInput');
+        const v=inp?inp.value.trim():'';
+        if(!v){toast('Сначала введите код комнаты');return;}
+        connectRoom(v,false); toast('🔗 Подключено к комнате — ждём синхронизации…');
+     }}]);
+  /* поле ввода добавим в модалку */
+  const body=document.getElementById('modalBody');
+  const inp=document.createElement('input');
+  inp.id='roomJoinInput'; inp.placeholder='Код комнаты'; inp.style.cssText='width:100%;margin-top:8px;background:#0a132b;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 10px;font-size:14px';
+  body.appendChild(inp); inp.focus();
+}
+function checkLbNotify(){
+  if(S.lbNotified||S.runEarned<=0) return;
+  const rows=mergedRuns();
+  const qualifies = rows.some(r=>r.id===S.runId)
+    || (rows.length>=10 && S.runEarned>rows[rows.length-1].earned)
+    || (rows.length<10 && S.runEarned>=PRESTIGE_REQ);
+  if(qualifies){
+    S.lbNotified=true; toast('🏆 Забег попал в таблицу лидеров!',true);
+  }
+}
+
+/* ================= 11. СОХРАНЕНИЕ ================= */
+function save(){
+  S.lastSeen=Date.now();
+  try{localStorage.setItem('orbita7_save',JSON.stringify(S));}catch(e){}
+}
+function load(){
+  let d=null;
+  try{d=JSON.parse(localStorage.getItem('orbita7_save')||'null');}catch(e){}
+  if(d){
+    const keys=Object.keys(S);
+    for(const k of keys) if(d[k]!==undefined) S[k]=d[k];
+    if(!Array.isArray(S.gens)||S.gens.length!==GEN.length) S.gens=[0,0,0,0,0,0,0,0];
+    if(!Array.isArray(S.lb)) S.lb=[];
+    S.upg=S.upg||{}; S.perks=S.perks||{}; S.ach=S.ach||{};
+  }
+  S.pilot=localStorage.getItem('orbita7_pilot')||S.pilot||'';
+  /* комната из ссылки ?room=КОД */
+  try{
+    const p=new URLSearchParams(location.search);
+    const r=p.get('room');
+    if(r){S.room=r;localStorage.setItem('orbita7_room',r);p.delete('room');
+      history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:''));}
+    else S.room=localStorage.getItem('orbita7_room')||'';
+  }catch(e){}
+  /* офлайн-доход: 50% за первые 2 часа */
+  const away=Date.now()-(S.lastSeen||Date.now());
+  const d1=dps();
+  if(away>60000&&d1>0){
+    const capped=Math.min(away,OFFLINE_CAP);
+    const gain=d1*capped/1000*OFFLINE_RATE;
+    if(gain>0){
+      S.energy+=gain;S.allTime+=gain;S.runEarned+=gain;
+      showModal('Пока вас не было…','Станции работали '+fmtDur(away)+' и накопили за вас (половинный тариф, максимум 2 часа):<br><br><b style="font-size:22px;color:var(--acc)">+'+fmt(gain)+' ⚡</b>');
+    }
+  }
+}
+
+/* ================= 12. ИГРОВОЙ ЦИКЛ ================= */
+let lastT=performance.now(), tickAcc=0, saveAcc=0, syncAcc=0;
+function loop(t){
+  const dt=Math.min((t-lastT)/1000,1); lastT=t;
+  const g=dps()*dt;
+  if(g>0){S.energy+=g;S.allTime+=g;S.runEarned+=g;}
+  tickAcc+=dt; saveAcc+=dt; syncAcc+=dt;
+  if(tickAcc>=0.25){tickAcc=0;renderStats();checkAch();checkLbNotify();
+    if(activeTab==='gens'||activeTab==='upg'||activeTab==='prest') renderPanel();}
+  if(saveAcc>=5){saveAcc=0;save();}
+  if(syncAcc>=20){syncAcc=0;syncRoom();}
+  requestAnimationFrame(loop);
+}
+
+/* ================= 13. ИНИЦИАЛИЗАЦИЯ ================= */
+(function initStars(){
+  const box=document.getElementById('stars');
+  for(let i=0;i<70;i++){
+    const s=document.createElement('i'); s.className='star';
+    const sz=Math.random()*2.4+0.6;
+    s.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;width:'+sz+'px;height:'+sz+'px;animation-delay:'+(Math.random()*3)+'s;animation-duration:'+(2+Math.random()*3)+'s';
+    box.appendChild(s);
+  }
+})();
+function updateClickInfo(){renderStats();}
+document.getElementById('bigBtn').addEventListener('click',function(e){
+  /* защита от «синтезированных» клавиатурой кликов (зажатый Enter/Space):
+     у настоящего клика мышью/касанием e.detail>0, у сгенерированного браузером — 0 */
+  if(e.detail===0) return;
+  doClick(e.clientX,e.clientY);
+});
+document.addEventListener('keydown',function(e){
+  if(e.code!=='Space'&&e.code!=='Enter') return;
+  if(e.repeat) return;
+  const t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA')) return;
+  if(t&&t.tagName==='BUTTON'&&t.id!=='bigBtn') return;
+  e.preventDefault();
+  const r=document.getElementById('bigBtn').getBoundingClientRect();
+  doClick(r.left+r.width/2+(Math.random()*40-20),r.top+r.height/2);
+});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+document.getElementById('soundBtn').onclick=()=>{
+  S.sound=!S.sound; localStorage.setItem('orbita7_sound',S.sound?'1':'0');
+  renderStats(); if(S.sound) blip(520,0.1);
+};
+document.getElementById('resetBtn').onclick=()=>{
+  showModal('Сбросить прогресс?','Энергия, станции, улучшения, престиж и достижения обнулятся. Таблица лидеров, рекорды и имя пилота останутся.',
+    [{label:'Отмена'},{label:'Сбросить',warn:true,cb:()=>{
+      S.energy=0;S.allTime=0;S.runEarned=0;S.clicks=0;S.crits=0;
+      S.gens=[0,0,0,0,0,0,0,0];S.upg={};S.perks={};S.rebirths=0;S.cores=0;S.ach={};
+      S.lbNotified=false;S.runId=newRunId();
+      save();renderAll();toast('Прогресс сброшен. Рекорды целы!');
+    }}]);
+};
+function renderAll(){renderStats();renderPanel();}
+
+/* запуск */
+S.sound=localStorage.getItem('orbita7_sound')!=='0';
+load();
+renderAll();
+if(S.room) syncRoom();
+window.addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();});
+requestAnimationFrame(t=>{lastT=t;requestAnimationFrame(loop);});
+</script>
+</body>
+</html>
